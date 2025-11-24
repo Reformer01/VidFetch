@@ -124,7 +124,10 @@
     </main>
 
     <script>
-        const API_URL = 'http://localhost:3001';
+        // Detect if running on localhost or deployed
+        const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
+            ? 'http://localhost:3001' 
+            : ''; // Use relative URLs when deployed
         
         // Elements
         const urlInput = document.getElementById('urlInput');
@@ -159,8 +162,16 @@
                     body: JSON.stringify({ url })
                 });
 
+                // Handle network errors or backend not available
+                if (!res.ok) {
+                    if (res.status === 0 || res.type === 'error') {
+                        throw new Error('Backend server is not available. Please ensure the server is running.');
+                    }
+                    const data = await res.json();
+                    throw new Error(data.error || 'Server error');
+                }
+
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Server error');
 
                 // 2. Populate UI
                 document.getElementById('videoTitle').innerText = data.title;
