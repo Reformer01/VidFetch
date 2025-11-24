@@ -124,10 +124,13 @@
     </main>
 
     <script>
-        // Detect if running on localhost or deployed
+        // Detect environment - In production, this will be your domain
         const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
             ? 'http://localhost:3001' 
             : ''; // Use relative URLs when deployed
+        
+        // Global var to store the production direct link
+        let currentDirectUrl = null;
         
         // Elements
         const urlInput = document.getElementById('urlInput');
@@ -147,42 +150,26 @@
             }
         });
 
-        // UPDATE getVideoInfo to save the direct URL
         async function getVideoInfo() {
             const url = urlInput.value.trim();
             if (!url) return showError('Please enter a URL');
 
             setLoading(true);
             resultCard.classList.add('hidden');
+            currentDirectUrl = null; // Reset
 
             try {
-                // 1. Fetch Metadata & Quality Options
                 const res = await fetch(`${API_URL}/api/info`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ url })
                 });
 
-                // Handle network errors or backend not available
-                if (!res.ok) {
-                    if (res.status === 0 || res.type === 'error') {
-                        throw new Error('Backend server is not available. Please ensure the server is running.');
-                    }
-                    
-                    const data = await res.json();
-                    
-                    // Special handling for serverless deployment limitation
-                    if (res.status === 503 && data.message) {
-                        throw new Error(data.message);
-                    }
-                    
-                    throw new Error(data.error || 'Server error');
-                }
-
                 const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Server error');
 
-                // SAVE THIS: Store direct URL for production use
-                window.currentDirectUrl = data.directUrl || null;
+                // Save the direct URL (for Vercel mode)
+                if (data.directUrl) currentDirectUrl = data.directUrl;
 
                 // 2. Populate UI
                 document.getElementById('videoTitle').innerText = data.title;
@@ -224,11 +211,15 @@
             const quality = qualitySelect.value;
             const type = typeSelect.value;
             
-            // We add a new parameter "directUrl" if we got one from the API
-            // This allows the backend to simply redirect us.
-            const directUrlParam = window.currentDirectUrl ? `&directUrl=${encodeURIComponent(window.currentDirectUrl)}` : '';
-
-            downloadLink.href = `${API_URL}/download?url=${url}&quality=${quality}&type=${type}${directUrlParam}`;
+            // Build the URL
+            let link = `${API_URL}/download?url=${url}&quality=${quality}&type=${type}`;
+            
+            // Append the direct URL if we have one (Production Mode)
+            if (currentDirectUrl) {
+                link += `&directUrl=${encodeURIComponent(currentDirectUrl)}`;
+            }
+            
+            downloadLink.href = link;
             
             downloadLink.innerHTML = type === 'audio' 
                 ? '<i class="fa-solid fa-music mr-2"></i> Download MP3' 
