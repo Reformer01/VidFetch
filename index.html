@@ -167,7 +167,14 @@
                     if (res.status === 0 || res.type === 'error') {
                         throw new Error('Backend server is not available. Please ensure the server is running.');
                     }
+                    
                     const data = await res.json();
+                    
+                    // Special handling for serverless deployment limitation
+                    if (res.status === 503 && data.message) {
+                        throw new Error(data.message);
+                    }
+                    
                     throw new Error(data.error || 'Server error');
                 }
 
