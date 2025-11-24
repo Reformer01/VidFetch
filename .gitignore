@@ -35,6 +35,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# Ignore backend folder for serverless deployment (but keep root server.js)
-vidfetch-backend/
