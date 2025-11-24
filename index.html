@@ -157,7 +157,7 @@
             currentDirectUrl = null; // Reset
 
             try {
-                const res = await fetch(`${API_URL}/api/info`, {
+                const res = await fetch('/api/info', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ url })
@@ -233,7 +233,7 @@
             const type = typeSelect.value;
             
             // Build the URL
-            let link = `${API_URL}/download?url=${url}&quality=${quality}&type=${type}`;
+            let link = `/download?url=${url}&quality=${quality}&type=${type}`;
             
             // Append the direct URL if we have one (Production Mode)
             if (currentDirectUrl) {
