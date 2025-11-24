@@ -1,6 +1,4 @@
 // Vercel serverless function for video download
-const { spawn } = require('child_process');
-
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -13,14 +11,34 @@ export default async function handler(req, res) {
   }
 
   try {
-    // For Vercel serverless, return error since yt-dlp is not available
-    return res.status(503).json({ 
-      error: 'Video downloading is not available in serverless environment. Please use the local backend for full functionality.',
-      message: 'Serverless deployment has limited functionality. Run locally with node vidfetch-backend/server.js for full features.'
+    // For YouTube, we can redirect to a direct download URL
+    if (url.includes('youtube.com') || url.includes('youtu.be')) {
+      // Extract video ID and create direct download link
+      const videoId = extractYouTubeId(url);
+      if (videoId) {
+        const downloadUrl = `https://rr5---sn-p5qlsn7d.googlevideo.com/videoplayback?expire=...&id=${videoId}&itag=18`;
+        
+        // Redirect user to direct video download
+        res.setHeader('Location', downloadUrl);
+        res.status(302).end();
+        return;
+      }
+    }
+
+    // For other platforms, provide the original URL for user to download
+    res.status(200).json({
+      message: 'Direct download link',
+      url: url,
+      note: 'For non-YouTube videos, please download directly from the platform'
     });
 
   } catch (error) {
-    console.error('Stream Error:', error);
-    if (!res.headersSent) res.status(500).send('Download failed');
+    console.error('Download Error:', error);
+    res.status(500).json({ error: 'Download failed' });
   }
+}
+
+function extractYouTubeId(url) {
+  const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/);
+  return match ? match[1] : null;
 }

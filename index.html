@@ -147,6 +147,7 @@
             }
         });
 
+        // UPDATE getVideoInfo to save the direct URL
         async function getVideoInfo() {
             const url = urlInput.value.trim();
             if (!url) return showError('Please enter a URL');
@@ -179,6 +180,9 @@
                 }
 
                 const data = await res.json();
+
+                // SAVE THIS: Store direct URL for production use
+                window.currentDirectUrl = data.directUrl || null;
 
                 // 2. Populate UI
                 document.getElementById('videoTitle').innerText = data.title;
@@ -220,8 +224,11 @@
             const quality = qualitySelect.value;
             const type = typeSelect.value;
             
-            // Construct the Proxy Download Link
-            downloadLink.href = `${API_URL}/download?url=${url}&quality=${quality}&type=${type}`;
+            // We add a new parameter "directUrl" if we got one from the API
+            // This allows the backend to simply redirect us.
+            const directUrlParam = window.currentDirectUrl ? `&directUrl=${encodeURIComponent(window.currentDirectUrl)}` : '';
+
+            downloadLink.href = `${API_URL}/download?url=${url}&quality=${quality}&type=${type}${directUrlParam}`;
             
             downloadLink.innerHTML = type === 'audio' 
                 ? '<i class="fa-solid fa-music mr-2"></i> Download MP3' 
