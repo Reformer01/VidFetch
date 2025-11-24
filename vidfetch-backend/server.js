@@ -1,0 +1,147 @@
+const express = require('express');
+const cors = require('cors');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const app = express();
+const PORT = 3001;
+
+app.use(cors());
+app.use(express.json());
+
+// Helper function to execute yt-dlp
+function executeYtDlp(args) {
+    return new Promise((resolve, reject) => {
+        const ytDlpPath = 'C:\\Users\\Rick Sanchez\\AppData\\Roaming\\Python\\Python313\\Scripts\\yt-dlp.exe';
+        
+        const process = spawn(ytDlpPath, args, {
+            stdio: ['pipe', 'pipe', 'pipe']
+        });
+
+        let stdout = '';
+        let stderr = '';
+
+        process.stdout.on('data', (data) => {
+            stdout += data.toString();
+        });
+
+        process.stderr.on('data', (data) => {
+            stderr += data.toString();
+        });
+
+        process.on('close', (code) => {
+            if (code === 0) {
+                try {
+                    resolve(JSON.parse(stdout));
+                } catch (e) {
+                    resolve(stdout);
+                }
+            } else {
+                reject(new Error(`yt-dlp failed with code ${code}: ${stderr}`));
+            }
+        });
+
+        process.on('error', (error) => {
+            reject(new Error(`Failed to start yt-dlp: ${error.message}`));
+        });
+    });
+}
+
+// --- 1. GET INFO & QUALITY OPTIONS ---
+app.post('/api/info', async (req, res) => {
+    const { url } = req.body;
+    if (!url) return res.status(400).json({ error: 'URL required' });
+
+    console.log(`🔍 Fetching metadata for: ${url}`);
+
+    try {
+        const args = [
+            '--dump-single-json',
+            '--no-check-certificate',
+            '--no-warnings',
+            '--prefer-free-formats',
+            '--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/91.0.4472.124 Safari/537.36',
+            url
+        ];
+
+        const output = await executeYtDlp(args);
+
+        // Parse available formats to find unique resolutions
+        const formats = output.formats || [];
+        const qualities = new Set();
+        
+        formats.forEach(f => {
+            if (f.height) qualities.add(f.height);
+        });
+
+        // Sort resolutions high to low (e.g., [1080, 720, 480])
+        const sortedQualities = Array.from(qualities).sort((a, b) => b - a);
+
+        res.json({
+            title: output.title,
+            thumbnail: output.thumbnail,
+            uploader: output.uploader,
+            platform: output.extractor_key,
+            qualities: sortedQualities
+        });
+
+    } catch (error) {
+        console.error('Info Error:', error);
+        console.error('Error details:', error.message);
+        res.status(500).json({ error: 'Failed to fetch video info. ' + error.message });
+    }
+});
+
+// --- 2. DOWNLOAD STREAM ---
+app.get('/download', async (req, res) => {
+    const { url, quality, type } = req.query; 
+
+    if (!url) return res.status(400).send('URL required');
+
+    // Set Filename
+    const ext = type === 'audio' ? 'mp3' : 'mp4';
+    res.header('Content-Disposition', `attachment; filename="vidfetch_download.${ext}"`);
+
+    // Define Format Logic
+    let formatFlag;
+    if (type === 'audio') {
+        formatFlag = 'bestaudio/best';
+    } else {
+        formatFlag = `bestvideo[height<=${quality}]+bestaudio/best[height<=${quality}]/best`;
+    }
+
+    try {
+        const ytDlpPath = 'C:\\Users\\Rick Sanchez\\AppData\\Roaming\\Python\\Python313\\Scripts\\yt-dlp.exe';
+        
+        const args = [
+            '-o', '-',
+            '--format', formatFlag,
+            '--no-check-certificate',
+            url
+        ];
+
+        const subprocess = spawn(ytDlpPath, args, {
+            stdio: ['pipe', 'pipe', 'pipe']
+        });
+
+        // Pipe the output directly to the user's browser
+        subprocess.stdout.pipe(res);
+        subprocess.stderr.on('data', (data) => {
+            console.log(`Progress: ${data.toString()}`);
+        });
+
+        subprocess.on('error', (error) => {
+            console.error('Stream Error:', error);
+            if (!res.headersSent) res.status(500).send('Download failed');
+        });
+
+    } catch (error) {
+        console.error('Stream Error:', error);
+        if (!res.headersSent) res.status(500).send('Download failed');
+    }
+});
+
+app.listen(PORT, () => {
+    console.log(`✅ Universal Server running at http://localhost:${PORT}`);
+});

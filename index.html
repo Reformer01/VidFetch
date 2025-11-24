@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vidfetch | Universal Video Downloader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0f172a;
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+            min-height: 100vh;
+            color: white;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .loader {
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top: 3px solid #818cf8;
+            border-radius: 50%;
+            width: 24px; height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fade-in 0.5s ease-out; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <nav class="p-6 flex items-center gap-3">
+        <div class="w-10 h-10 bg-indigo-500 rounded-lg flex items-center justify-center">
+            <i class="fa-solid fa-play text-white"></i>
+        </div>
+        <span class="text-2xl font-bold">Vidfetch</span>
+    </nav>
+
+    <main class="flex-grow flex flex-col items-center justify-center px-4 mb-20">
+        
+        <div class="text-center mb-10">
+            <h1 class="text-5xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
+                Universal Downloader
+            </h1>
+            <p class="text-gray-400">Support for YouTube, TikTok, Instagram & Twitter</p>
+        </div>
+
+        <div class="w-full max-w-2xl relative">
+            <div class="glass rounded-2xl p-2 flex flex-col md:flex-row gap-2">
+                <input type="text" id="urlInput" placeholder="Paste video URL here..." 
+                    class="flex-grow bg-transparent text-white px-6 py-4 outline-none placeholder-gray-500 font-medium">
+                
+                <button type="button" id="fetchBtn" onclick="getVideoInfo()" 
+                    class="bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-4 rounded-xl font-bold transition-all flex items-center gap-2 justify-center">
+                    <span id="btnText">Get Info</span>
+                    <div id="btnLoader" class="loader hidden"></div>
+                </button>
+            </div>
+        </div>
+
+        <div id="resultCard" class="hidden w-full max-w-2xl mt-10 animate-fade-in">
+            <div class="glass rounded-2xl p-6 border-t border-white/10 flex flex-col md:flex-row gap-6">
+                <div class="w-full md:w-1/3 aspect-video rounded-xl overflow-hidden bg-black relative">
+                    <img id="videoThumb" src="" class="w-full h-full object-cover">
+                </div>
+
+                <div class="flex-grow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <span id="platformTag" class="text-xs font-bold px-2 py-1 rounded bg-indigo-500/20 text-indigo-300 uppercase">YouTube</span>
+                        </div>
+                        <h3 id="videoTitle" class="text-lg font-bold leading-tight mb-4 line-clamp-2">Video Title</h3>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex gap-2">
+                            <div class="relative w-full">
+                                <i class="fa-solid fa-sliders absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                <select id="qualitySelect" class="w-full bg-slate-800 border border-white/10 rounded-lg py-3 pl-9 pr-4 text-sm text-white outline-none appearance-none cursor-pointer hover:border-indigo-500 transition-colors">
+                                    <option value="best">Best Quality</option>
+                                </select>
+                            </div>
+                            
+                            <select id="typeSelect" onchange="updateDownloadBtn()" class="bg-slate-800 border border-white/10 rounded-lg px-4 text-sm text-white outline-none cursor-pointer">
+                                <option value="video">Video</option>
+                                <option value="audio">Audio Only</option>
+                            </select>
+                        </div>
+
+                        <a id="downloadLink" href="#" target="_blank" class="block w-full bg-white text-slate-900 py-3 rounded-lg font-bold text-center hover:bg-gray-200 transition-colors">
+                            Download Now
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="errorToast" class="fixed bottom-5 right-5 bg-red-500 text-white px-6 py-4 rounded-xl shadow-xl transform translate-y-20 opacity-0 transition-all duration-300">
+            <span id="errorMsg">Error</span>
+        </div>
+
+    </main>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+        
+        // Elements
+        const urlInput = document.getElementById('urlInput');
+        const fetchBtn = document.getElementById('fetchBtn');
+        const btnLoader = document.getElementById('btnLoader');
+        const btnText = document.getElementById('btnText');
+        const resultCard = document.getElementById('resultCard');
+        const qualitySelect = document.getElementById('qualitySelect');
+        const typeSelect = document.getElementById('typeSelect');
+        const downloadLink = document.getElementById('downloadLink');
+
+        // Prevent Enter Key Reload
+        urlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault(); // STOP THE RELOAD
+                getVideoInfo();
+            }
+        });
+
+        async function getVideoInfo() {
+            const url = urlInput.value.trim();
+            if (!url) return showError('Please enter a URL');
+
+            setLoading(true);
+            resultCard.classList.add('hidden');
+
+            try {
+                // 1. Fetch Metadata & Quality Options
+                const res = await fetch(`${API_URL}/api/info`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Server error');
+
+                // 2. Populate UI
+                document.getElementById('videoTitle').innerText = data.title;
+                document.getElementById('videoThumb').src = data.thumbnail;
+                document.getElementById('platformTag').innerText = data.platform;
+
+                // 3. Populate Quality Dropdown
+                qualitySelect.innerHTML = ''; // Clear old options
+                
+                if (data.qualities && data.qualities.length > 0) {
+                    data.qualities.forEach(q => {
+                        const opt = document.createElement('option');
+                        opt.value = q;
+                        opt.innerText = `${q}p`;
+                        qualitySelect.appendChild(opt);
+                    });
+                } else {
+                    // Fallback if no specific resolutions found
+                    const opt = document.createElement('option');
+                    opt.value = 'best';
+                    opt.innerText = 'Best Available';
+                    qualitySelect.appendChild(opt);
+                }
+
+                // Show Card & Update Link
+                resultCard.classList.remove('hidden');
+                updateDownloadBtn();
+
+            } catch (err) {
+                console.error(err);
+                showError(err.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function updateDownloadBtn() {
+            const url = encodeURIComponent(urlInput.value.trim());
+            const quality = qualitySelect.value;
+            const type = typeSelect.value;
+            
+            // Construct the Proxy Download Link
+            downloadLink.href = `${API_URL}/download?url=${url}&quality=${quality}&type=${type}`;
+            
+            downloadLink.innerHTML = type === 'audio' 
+                ? '<i class="fa-solid fa-music mr-2"></i> Download MP3' 
+                : `<i class="fa-solid fa-download mr-2"></i> Download ${quality === 'best' ? 'Video' : quality + 'p'}`;
+        }
+
+        // Update link whenever user changes quality or type
+        qualitySelect.addEventListener('change', updateDownloadBtn);
+
+        function setLoading(state) {
+            if(state) {
+                btnText.classList.add('hidden');
+                btnLoader.classList.remove('hidden');
+                fetchBtn.disabled = true;
+            } else {
+                btnText.classList.remove('hidden');
+                btnLoader.classList.add('hidden');
+                fetchBtn.disabled = false;
+            }
+        }
+
+        function showError(msg) {
+            const toast = document.getElementById('errorToast');
+            document.getElementById('errorMsg').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+    </script>
+</body>
+</html>

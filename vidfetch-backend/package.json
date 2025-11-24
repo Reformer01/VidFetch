@@ -1,0 +1,22 @@
+{
+  "name": "vidfetch-backend",
+  "version": "1.0.0",
+  "description": "Backend for Vidfetch - Universal Video Downloader",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@distube/ytdl-core": "^4.16.12",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "youtube-dl-exec": "^3.0.27"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.11"
+  }
+}
