@@ -1,0 +1,1 @@
+{"version": 2, "rewrites": [{"source": "/api/(.*)", "destination": "/server.js"}, {"source": "/download", "destination": "/server.js"}]}

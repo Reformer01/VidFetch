@@ -124,10 +124,8 @@
     </main>
 
     <script>
-        // Detect environment - In production, this will be your domain
-        const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
-            ? 'http://localhost:3001' 
-            : ''; // Use relative URLs when deployed
+        // We leave it empty because vercel.json handles the routing for us
+        const API_URL = '';
         
         // Global var to store the production direct link
         let currentDirectUrl = null;
