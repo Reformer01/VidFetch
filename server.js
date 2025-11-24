@@ -58,11 +58,18 @@ app.post('/api/info', async (req, res) => {
     if (!url) return res.status(400).json({ error: 'URL required' });
 
     try {
+        console.log('Processing URL:', url);
+
         // PRODUCTION MODE (Vercel) -> Use External API
         if (IS_PRODUCTION) {
             const data = await fetchFromExternalAPI(url);
             
-            if (!data) throw new Error('All external APIs failed. Try again later.');
+            if (!data) {
+                console.log('All external APIs failed');
+                return res.status(500).json({ error: 'All external APIs failed. Try again later.' });
+            }
+
+            console.log('External API response:', data);
 
             return res.json({
                 title: data.filename || "Video Found",
@@ -75,7 +82,6 @@ app.post('/api/info', async (req, res) => {
         }
 
         // LOCAL MODE -> Try to use local Python if available
-        // If running locally but Python is missing, we fallback to External API logic above
         try {
             const youtubedl = require('youtube-dl-exec');
             const output = await youtubedl(url, {
@@ -94,9 +100,12 @@ app.post('/api/info', async (req, res) => {
                 directUrl: null
             });
         } catch (e) {
+            console.log('Local Python failed, falling back to external API:', e.message);
             // If local python fails, fallback to the same logic as production
             const data = await fetchFromExternalAPI(url);
-            if (!data) throw new Error('Local Python failed & External API failed.');
+            if (!data) {
+                return res.status(500).json({ error: 'Local Python failed & External API failed.' });
+            }
             
             return res.json({
                 title: data.filename || "Video Found",
