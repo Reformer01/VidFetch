@@ -99,7 +99,7 @@
                             <div class="relative w-full">
                                 <i class="fa-solid fa-sliders absolute left-3 top-3.5 text-gray-400 text-sm"></i>
                                 <select id="qualitySelect" class="w-full bg-slate-800 border border-white/10 rounded-lg py-3 pl-9 pr-4 text-sm text-white outline-none appearance-none cursor-pointer hover:border-indigo-500 transition-colors">
-                                    <option value="best">Best Quality</option>
+                                    <!-- Options populated dynamically -->
                                 </select>
                             </div>
                             
@@ -108,6 +108,8 @@
                                 <option value="audio">Audio Only</option>
                             </select>
                         </div>
+
+                        <div id="formatList" class="space-y-2"></div>
 
                         <a id="downloadLink" href="#" target="_blank" class="block w-full bg-white text-slate-900 py-3 rounded-lg font-bold text-center hover:bg-gray-200 transition-colors">
                             Download Now
@@ -197,22 +199,35 @@
                 document.getElementById('videoThumb').src = data.thumbnail;
                 document.getElementById('platformTag').innerText = data.platform;
 
-                // 3. Populate Quality Dropdown
+                // 3. Populate Quality Dropdown with all available formats
                 qualitySelect.innerHTML = ''; // Clear old options
                 
-                if (data.qualities && data.qualities.length > 0) {
-                    data.qualities.forEach(q => {
+                // Store all formats for reference
+                window.allFormats = data.formats || [];
+                
+                // Add formats from yt-dlp with file sizes
+                if (data.formats && data.formats.length > 0) {
+                    data.formats.forEach(f => {
                         const opt = document.createElement('option');
-                        opt.value = q;
-                        opt.innerText = `${q}p`;
+                        opt.value = f.formatId;
+                        const size = f.filesize ? formatBytes(f.filesize) : 'Unknown size';
+                        opt.innerText = `${f.quality}p ${f.ext.toUpperCase()} - ${size}`;
                         qualitySelect.appendChild(opt);
                     });
-                } else {
-                    // Fallback if no specific resolutions found
-                    const opt = document.createElement('option');
-                    opt.value = 'best';
-                    opt.innerText = 'Best Available';
-                    qualitySelect.appendChild(opt);
+                }
+                
+                // Add best option at the end
+                const bestOpt = document.createElement('option');
+                bestOpt.value = 'best';
+                bestOpt.innerText = 'Best Quality (Auto)';
+                qualitySelect.appendChild(bestOpt);
+                
+                // Also add audio-only option if available
+                if (data.audioFormats && data.audioFormats.length > 0) {
+                    const audioOpt = document.createElement('option');
+                    audioOpt.value = 'audio_best';
+                    audioOpt.innerText = 'Audio Only - Best Quality';
+                    qualitySelect.appendChild(audioOpt);
                 }
 
                 // Show Card & Update Link
@@ -227,28 +242,43 @@
             }
         }
 
+        function formatBytes(bytes, decimals = 2) {
+            if (!bytes || bytes === 0) return 'Unknown size';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
         function updateDownloadBtn() {
             const url = encodeURIComponent(urlInput.value.trim());
             const quality = qualitySelect.value;
             const type = typeSelect.value;
+            const audioOnly = type === 'audio' || quality === 'audio_best';
             
-            // Build the URL
-            let link = `/download?url=${url}&quality=${quality}&type=${type}`;
-            
-            // Append the direct URL if we have one (Production Mode)
-            if (currentDirectUrl) {
-                link += `&directUrl=${encodeURIComponent(currentDirectUrl)}`;
-            }
+            // Build the URL for local yt-dlp download
+            let link = `/api/download?url=${url}&formatId=${quality}&audioOnly=${audioOnly}`;
             
             downloadLink.href = link;
             
-            downloadLink.innerHTML = type === 'audio' 
+            // Get selected option text
+            const selectedOption = qualitySelect.options[qualitySelect.selectedIndex];
+            const qualityText = selectedOption ? selectedOption.innerText.split(' - ')[0] : quality;
+            
+            downloadLink.innerHTML = audioOnly 
                 ? '<i class="fa-solid fa-music mr-2"></i> Download MP3' 
-                : `<i class="fa-solid fa-download mr-2"></i> Download ${quality === 'best' ? 'Video' : quality + 'p'}`;
+                : `<i class="fa-solid fa-download mr-2"></i> Download ${quality === 'best' ? 'Best Quality' : qualityText}`;
         }
 
         // Update link whenever user changes quality or type
         qualitySelect.addEventListener('change', updateDownloadBtn);
+        
+        // Prevent default click behavior and handle download
+        downloadLink.addEventListener('click', (e) => {
+            // Let the browser handle the download normally
+            console.log('Downloading...');
+        });
 
         function setLoading(state) {
             if(state) {
